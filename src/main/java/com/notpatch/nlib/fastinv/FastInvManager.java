@@ -3,16 +3,16 @@ package com.notpatch.nlib.fastinv;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
-import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.plugin.Plugin;
+import space.arim.morepaperlib.MorePaperLib;
 
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Manager for FastInv listeners.
@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class FastInvManager {
 
-    private static final AtomicBoolean REGISTERED = new AtomicBoolean(false);
+    private static InventoryListener registeredListener;
 
     private FastInvManager() {
         throw new UnsupportedOperationException();
@@ -34,22 +34,35 @@ public final class FastInvManager {
      * @throws NullPointerException  if plugin is null
      * @throws IllegalStateException if FastInv is already registered
      */
-    public static void register(Plugin plugin) {
+    public static synchronized void register(Plugin plugin) {
         Objects.requireNonNull(plugin, "plugin");
 
-        if (REGISTERED.getAndSet(true)) {
+        if (isRegistered()) {
             throw new IllegalStateException("FastInv is already registered");
         }
 
-        Bukkit.getPluginManager().registerEvents(new InventoryListener(plugin), plugin);
+        InventoryListener listener = new InventoryListener(plugin);
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
+        registeredListener = listener;
+    }
+
+    /**
+     * Return if the FastInv listeners are active. They no longer are once their plugin was disabled.
+     */
+    public static synchronized boolean isRegistered() {
+        InventoryListener listener = registeredListener;
+        return listener != null && HandlerList.getRegisteredListeners(listener.plugin).stream()
+                .anyMatch(registered -> registered.getListener() == listener);
     }
 
     public static final class InventoryListener implements Listener {
 
         private final Plugin plugin;
+        private final MorePaperLib morePaperLib;
 
         public InventoryListener(Plugin plugin) {
             this.plugin = plugin;
+            this.morePaperLib = new MorePaperLib(plugin);
         }
 
         @EventHandler
@@ -63,8 +76,8 @@ public final class FastInvManager {
                 inv.handleClick(e);
 
                 // This prevents uncanceling the event if another plugin canceled it before
-                if (!wasCancelled && !e.isCancelled()) {
-                    e.setCancelled(false);
+                if (wasCancelled) {
+                    e.setCancelled(true);
                 }
             }
         }
@@ -80,8 +93,8 @@ public final class FastInvManager {
                 inv.handleDrag(e);
 
                 // This prevents uncanceling the event if another plugin canceled it before
-                if (!wasCancelled && !e.isCancelled()) {
-                    e.setCancelled(false);
+                if (wasCancelled) {
+                    e.setCancelled(true);
                 }
             }
         }
@@ -101,15 +114,13 @@ public final class FastInvManager {
                 FastInv inv = (FastInv) e.getInventory().getHolder();
 
                 if (inv.handleClose(e)) {
-                    Bukkit.getScheduler().runTask(this.plugin, () -> inv.open((Player) e.getPlayer()));
+                    Player player = (Player) e.getPlayer();
+                    this.morePaperLib.scheduling().entitySpecificScheduler(player).run(() -> {
+                        if (player.isOnline()) {
+                            inv.open(player);
+                        }
+                    }, () -> {});
                 }
-            }
-        }
-
-        @EventHandler
-        public void onPluginDisable(PluginDisableEvent e) {
-            if (e.getPlugin() == this.plugin) {
-                REGISTERED.set(false);
             }
         }
     }

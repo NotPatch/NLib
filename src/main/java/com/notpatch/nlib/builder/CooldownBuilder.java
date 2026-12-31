@@ -11,7 +11,7 @@ import org.bukkit.entity.Player;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-@Builder
+@Builder(buildMethodName = "buildUnregistered")
 @Getter
 @Accessors(chain = true)
 public class CooldownBuilder {
@@ -26,7 +26,7 @@ public class CooldownBuilder {
     private TimeUnit timeUnit = TimeUnit.SECONDS;
 
     @Builder.Default
-    private String onCooldownMessage = "&cBu komutu tekrar kullanmak için {time} saniye beklemelisin!";
+    private String onCooldownMessage = "&cBu komutu tekrar kullanmak için {time} beklemelisin!";
 
     @Builder.Default
     private String cooldownFinishedMessage = "&aCooldown süresi doldu! Artık tekrar kullanabilirsin.";
@@ -44,5 +44,17 @@ public class CooldownBuilder {
     public CooldownBuilder build() {
         CooldownManager.getInstance().registerCooldown(this, NLib.getInstance().getPlugin());
         return this;
+    }
+
+    // Lombok adds the setters and buildUnregistered() to this class
+    public static class CooldownBuilderBuilder {
+
+        /**
+         * Create the cooldown and register it, if NLib is already initialized.
+         */
+        public CooldownBuilder build() {
+            CooldownBuilder cooldown = buildUnregistered();
+            return NLib.isInitialized() ? cooldown.build() : cooldown;
+        }
     }
 }

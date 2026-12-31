@@ -9,8 +9,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scheduler.BukkitTask;
+import space.arim.morepaperlib.scheduling.ScheduledTask;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -32,7 +31,7 @@ public class TitleBuilder {
     private List<String> titleFrames;
     private List<String> subtitleFrames;
     private int animationSpeed;
-    private BukkitTask animationTask;
+    private ScheduledTask animationTask;
 
     public TitleBuilder send() {
         if (players == null || players.isEmpty()) {
@@ -65,35 +64,35 @@ public class TitleBuilder {
         int speed = animationSpeed <= 0 ? 20 : animationSpeed;
         final int[] frameIndex = {0};
 
-        animationTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (players == null || players.isEmpty()) {
-                    cancel();
-                    return;
-                }
-
-                String currentTitle = "";
-                String currentSubtitle = "";
-
-                if (titleFrames != null && !titleFrames.isEmpty()) {
-                    currentTitle = titleFrames.get(frameIndex[0] % titleFrames.size());
-                }
-
-                if (subtitleFrames != null && !subtitleFrames.isEmpty()) {
-                    currentSubtitle = subtitleFrames.get(frameIndex[0] % subtitleFrames.size());
-                }
-
-                for (Player player : players) {
-                    sendTitle(player,
-                            ChatColor.translateAlternateColorCodes('&', currentTitle),
-                            ChatColor.translateAlternateColorCodes('&', currentSubtitle),
-                            0, speed + 5, 0);
-                }
-
-                frameIndex[0]++;
+        animationTask = NLib.getMorePaperLib().scheduling().globalRegionalScheduler().runAtFixedRate(() -> {
+            // Without this the task would run forever once everyone has left
+            if (players == null || players.stream().noneMatch(Player::isOnline)) {
+                stopAnimation();
+                return;
             }
-        }.runTaskTimer(NLib.getInstance().getPlugin(), 0, speed);
+
+            String currentTitle = "";
+            String currentSubtitle = "";
+
+            if (titleFrames != null && !titleFrames.isEmpty()) {
+                currentTitle = titleFrames.get(frameIndex[0] % titleFrames.size());
+            }
+
+            if (subtitleFrames != null && !subtitleFrames.isEmpty()) {
+                currentSubtitle = subtitleFrames.get(frameIndex[0] % subtitleFrames.size());
+            }
+
+            for (Player player : players) {
+                if (!player.isOnline()) continue;
+
+                sendTitle(player,
+                        ChatColor.translateAlternateColorCodes('&', currentTitle),
+                        ChatColor.translateAlternateColorCodes('&', currentSubtitle),
+                        0, speed + 5, 0);
+            }
+
+            frameIndex[0]++;
+        }, 1L, speed);
 
         return this;
     }
@@ -112,6 +111,10 @@ public class TitleBuilder {
     }
 
     public TitleBuilder clear() {
+        if (players == null) {
+            return this;
+        }
+
         for (Player player : players) {
             sendTitle(player, "", "", 0, 1, 0);
         }
@@ -204,6 +207,9 @@ public class TitleBuilder {
     public static TitleBuilder typewriterAnimation(Plugin plugin, Player player, String text) {
         List<String> frames = new ArrayList<>();
         for (int i = 1; i <= text.length(); i++) {
+            if (i < text.length() && (isColorCode(text, i - 1) || isColorCode(text, i - 2))) {
+                continue; // would show half a colour code, or add nothing visible
+            }
             frames.add(text.substring(0, i));
         }
 
@@ -212,6 +218,11 @@ public class TitleBuilder {
                 .titleFrames(frames)
                 .animationSpeed(5)
                 .build();
+    }
+
+    private static boolean isColorCode(String text, int index) {
+        return index >= 0 && index + 1 < text.length()
+                && text.charAt(index) == '&' && ChatColor.getByChar(text.charAt(index + 1)) != null;
     }
 
     public static TitleBuilder rainbowAnimation(Plugin plugin, Player player, String text) {

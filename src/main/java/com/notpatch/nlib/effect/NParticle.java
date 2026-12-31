@@ -69,6 +69,15 @@ public class NParticle {
     }
 
     public NParticle color(Color color) {
+        if (particle.getDataType() == Color.class) {
+            this.data = color;
+            return this;
+        }
+
+        // Particles without a colour would be rejected by the server
+        if (particle.getDataType() != Particle.DustOptions.class) {
+            this.particle = Particle.DUST;
+        }
         this.data = new Particle.DustOptions(color, 1.0f);
         return this;
     }
@@ -78,7 +87,7 @@ public class NParticle {
     }
 
     public NParticle color(String hex) {
-        Color color = Color.fromRGB(Integer.valueOf(hex.substring(1), 16));
+        Color color = Color.fromRGB(Integer.parseInt(hex.startsWith("#") ? hex.substring(1) : hex, 16));
         return color(color);
     }
 
@@ -89,7 +98,11 @@ public class NParticle {
     }
 
     public void spawnFor(Player player) {
-        player.spawnParticle(particle, location, count, offsetX, offsetY, offsetZ, extra, data);
+        if (force) {
+            player.spawnParticle(particle, location, count, offsetX, offsetY, offsetZ, extra, data, true);
+        } else {
+            player.spawnParticle(particle, location, count, offsetX, offsetY, offsetZ, extra, data);
+        }
     }
 
     public void spawnFor(Player... players) {
@@ -124,6 +137,7 @@ public class NParticle {
                     .offset(offsetX, offsetY, offsetZ)
                     .extra(extra)
                     .data(data)
+                    .force(force)
                     .spawn();
         }
     }
@@ -147,6 +161,7 @@ public class NParticle {
                     .offset(offsetX, offsetY, offsetZ)
                     .extra(extra)
                     .data(data)
+                    .force(force)
                     .spawn();
         }
     }
@@ -154,11 +169,16 @@ public class NParticle {
 
     public void spawnLine(Location target, double density) {
         World world = location.getWorld();
-        if (world == null || target.getWorld() == null) return;
+        if (world == null || !world.equals(target.getWorld())) return;
+        if (density < 0) {
+            throw new IllegalArgumentException("Density must not be negative: " + density);
+        }
 
         Vector direction = target.toVector().subtract(location.toVector());
         double distance = direction.length();
-        direction.normalize();
+        if (distance > 0) {
+            direction.normalize();
+        }
 
         double step = 1.0 / density;
         for (double i = 0; i <= distance; i += step) {
@@ -169,6 +189,7 @@ public class NParticle {
                     .offset(offsetX, offsetY, offsetZ)
                     .extra(extra)
                     .data(data)
+                    .force(force)
                     .spawn();
         }
     }
@@ -190,6 +211,7 @@ public class NParticle {
                     .offset(offsetX, offsetY, offsetZ)
                     .extra(extra)
                     .data(data)
+                    .force(force)
                     .spawn();
         }
     }

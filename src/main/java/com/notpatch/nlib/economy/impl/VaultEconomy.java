@@ -36,9 +36,21 @@ public class VaultEconomy implements com.notpatch.nlib.economy.Economy {
         }
     }
 
+    // The economy plugin may register with Vault after this object was created
+    private boolean isReady() {
+        if (economy == null) {
+            setupEconomy();
+        }
+        return economy != null;
+    }
+
+    private static boolean isValidAmount(double price) {
+        return price > 0 && Double.isFinite(price);
+    }
+
     @Override
     public double getBalance(OfflinePlayer player) {
-        if (economy == null) {
+        if (!isReady()) {
             NLogger.error("Economy service is null!");
             return 0.0;
         }
@@ -47,11 +59,11 @@ public class VaultEconomy implements com.notpatch.nlib.economy.Economy {
 
     @Override
     public double withdraw(OfflinePlayer player, double price) {
-        if (economy == null) {
+        if (!isReady()) {
             NLogger.error("Economy service is null!");
             return 0.0;
         }
-        if (economy.withdrawPlayer(player, price).transactionSuccess()) {
+        if (isValidAmount(price) && economy.withdrawPlayer(player, price).transactionSuccess()) {
             return price;
         }
         return 0.0;
@@ -59,11 +71,11 @@ public class VaultEconomy implements com.notpatch.nlib.economy.Economy {
 
     @Override
     public double deposit(OfflinePlayer player, double price) {
-        if (economy == null) {
+        if (!isReady()) {
             NLogger.error("Economy service is null!");
             return 0.0;
         }
-        if (economy.depositPlayer(player, price).transactionSuccess()) {
+        if (isValidAmount(price) && economy.depositPlayer(player, price).transactionSuccess()) {
             return price;
         }
         return 0.0;

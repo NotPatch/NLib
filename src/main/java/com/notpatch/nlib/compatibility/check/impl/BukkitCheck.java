@@ -6,6 +6,7 @@ import com.notpatch.nlib.compatibility.CompatibilityStatus;
 import com.notpatch.nlib.compatibility.check.CompatibilityCheck;
 import org.bukkit.Bukkit;
 import java.util.List;
+import java.util.Locale;
 
 public class BukkitCheck implements CompatibilityCheck {
     private final List<String> supportedImplementations;
@@ -17,11 +18,10 @@ public class BukkitCheck implements CompatibilityCheck {
 
     @Override
     public CompatibilityResult check() {
-        String serverName = Bukkit.getName().toLowerCase();
-        String serverVersion = Bukkit.getVersion();
+        String serverName = Bukkit.getName().toLowerCase(Locale.ROOT);
 
         boolean isSupported = supportedImplementations.stream()
-                .anyMatch(impl -> serverName.contains(impl.toLowerCase()));
+                .anyMatch(impl -> serverName.contains(impl.toLowerCase(Locale.ROOT)));
 
         if (isSupported) {
             return new CompatibilityResult(CompatibilityStatus.PASS,

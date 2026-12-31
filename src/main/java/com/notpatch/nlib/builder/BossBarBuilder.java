@@ -10,8 +10,7 @@ import org.bukkit.boss.BarFlag;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scheduler.BukkitTask;
+import space.arim.morepaperlib.scheduling.ScheduledTask;
 
 import java.util.Collections;
 import java.util.List;
@@ -29,7 +28,7 @@ public class BossBarBuilder {
     private List<Player> players;
 
     private transient BossBar bossBar;
-    private transient BukkitTask task;
+    private transient ScheduledTask task;
 
     public BossBarBuilder show() {
         if (players == null || players.isEmpty()) {
@@ -45,7 +44,7 @@ public class BossBarBuilder {
             }
         }
 
-        bossBar.setProgress(progress);
+        setProgress(progress);
         bossBar.setVisible(true);
 
         players.forEach(bossBar::addPlayer);
@@ -76,7 +75,7 @@ public class BossBarBuilder {
     public BossBarBuilder setTitle(String title) {
         this.title = title;
         if (bossBar != null) {
-            bossBar.setTitle(title.replace("&", "§"));
+            bossBar.setTitle(title != null ? title.replace("&", "§") : "");
         }
         return this;
     }
@@ -104,26 +103,24 @@ public class BossBarBuilder {
 
         final int[] remaining = {seconds};
 
-        this.task = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (remaining[0] <= 0) {
-                    if (onFinish != null) {
-                        onFinish.run();
-                    }
-                    destroy();
-                    return;
+        this.task = NLib.getMorePaperLib().scheduling().globalRegionalScheduler().runAtFixedRate(() -> {
+            if (remaining[0] <= 0) {
+                // Destroyed first: onFinish may throw or start a new countdown on this bar
+                destroy();
+                if (onFinish != null) {
+                    onFinish.run();
                 }
-
-                setProgress((double) remaining[0] / seconds);
-
-                if (title != null && title.contains("%time%")) {
-                    bossBar.setTitle(title.replace("%time%", String.valueOf(remaining[0])).replace("&", "§"));
-                }
-
-                remaining[0]--;
+                return;
             }
-        }.runTaskTimer(NLib.getInstance().getPlugin(), 0L, 20L);
+
+            setProgress((double) remaining[0] / seconds);
+
+            if (title != null && title.contains("%time%")) {
+                bossBar.setTitle(title.replace("%time%", String.valueOf(remaining[0])).replace("&", "§"));
+            }
+
+            remaining[0]--;
+        }, 1L, 20L);
 
         return this;
     }
@@ -136,12 +133,9 @@ public class BossBarBuilder {
                 .build()
                 .show();
 
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                builder.destroy();
-            }
-        }.runTaskLater(NLib.getInstance().getPlugin(), seconds * 20L);
+        // Stored as the bar's task, so that destroy() and startCountdown() cancel it
+        builder.task = NLib.getMorePaperLib().scheduling().globalRegionalScheduler()
+                .runDelayed(builder::destroy, Math.max(1L, seconds * 20L));
 
         return builder;
     }

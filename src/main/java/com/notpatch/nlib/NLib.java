@@ -3,6 +3,7 @@ package com.notpatch.nlib;
 import com.notpatch.nlib.fastinv.FastInvManager;
 import com.notpatch.nlib.listener.PlayerMoveListener;
 import com.notpatch.nlib.manager.CooldownManager;
+import com.notpatch.nlib.manager.WarmupManager;
 import com.notpatch.nlib.util.NLogger;
 import lombok.Getter;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -28,7 +29,8 @@ public class NLib {
     private NLib() {}
 
     public static NLib initialize(JavaPlugin plugin) {
-        if (instance != null && instance.initialized) {
+        // Bukkit drops all listeners when the plugin is disabled, so they are registered again after that
+        if (instance != null && instance.initialized && FastInvManager.isRegistered()) {
             return instance;
         }
 
@@ -37,17 +39,22 @@ public class NLib {
         }
 
         instance.pluginName = plugin.getName();
-        instance.initialized = true;
         instance.plugin = plugin;
 
-        FastInvManager.register(plugin);
         morePaperLib = new MorePaperLib(plugin);
+        FastInvManager.register(plugin);
 
         cooldownManager = CooldownManager.getInstance();
 
-        NLogger.info("NLib initialized.");
+        // Left over from before the plugin was disabled
+        cooldownManager.cancelNotificationTasks();
+        WarmupManager.getInstance().cancelAll();
 
         plugin.getServer().getPluginManager().registerEvents(new PlayerMoveListener(), plugin);
+
+        instance.initialized = true;
+
+        NLogger.info("NLib initialized.");
 
         return instance;
     }

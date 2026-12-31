@@ -1,6 +1,5 @@
 package com.notpatch.nlib.util;
 
-import com.notpatch.nlib.NLib;
 import net.md_5.bungee.api.ChatColor;
 
 import java.util.List;
@@ -11,18 +10,17 @@ import java.util.stream.Collectors;
 
 public class ColorUtil {
 
-    private static final Pattern pattern = Pattern.compile("#[a-fA-F0-9]{6}");
+    private static final Pattern pattern = Pattern.compile("&?(#[a-fA-F0-9]{6})");
 
     public static String hexColor(String message) {
-        Matcher matcher = pattern.matcher(message);
-
-        while (matcher.find()) {
-            String color = message.substring(matcher.start(), matcher.end());
-            message = message.replace(color, "" + ChatColor.of(color));
-            matcher = pattern.matcher(message);
+        if (message == null) {
+            return null;
         }
 
-        return ChatColor.translateAlternateColorCodes('&', message);
+        Matcher matcher = pattern.matcher(message);
+        String colored = matcher.replaceAll(match -> ChatColor.of(match.group(1)).toString());
+
+        return ChatColor.translateAlternateColorCodes('&', colored);
     }
 
     public static List<String> getColoredList(List<String> list) {

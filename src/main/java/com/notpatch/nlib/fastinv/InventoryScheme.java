@@ -26,7 +26,7 @@ public class InventoryScheme {
      */
     public InventoryScheme mask(String mask) {
         Objects.requireNonNull(mask);
-        this.masks.add(mask.length() > 9 ? mask.substring(0, 10) : mask);
+        this.masks.add(mask.length() > 9 ? mask.substring(0, 9) : mask);
 
         return this;
     }
@@ -58,6 +58,8 @@ public class InventoryScheme {
 
         if (handler != null) {
             this.handlers.put(character, handler);
+        } else {
+            this.handlers.remove(character);
         }
         return this;
     }

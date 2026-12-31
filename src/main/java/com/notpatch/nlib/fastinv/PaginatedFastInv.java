@@ -78,7 +78,7 @@ public class PaginatedFastInv extends FastInv {
     public PaginatedFastInv(Function<PaginatedFastInv, Inventory> inventoryFunction) {
         super(inv -> inventoryFunction.apply((PaginatedFastInv) inv));
 
-        this.contentSlots = IntStream.range(0, Math.max(9, getInventory().getSize() - 9))
+        this.contentSlots = IntStream.range(0, Math.min(getInventory().getSize(), Math.max(9, getInventory().getSize() - 9)))
                 .boxed()
                 .collect(Collectors.toList());
     }
@@ -248,7 +248,7 @@ public class PaginatedFastInv extends FastInv {
             removeItem(this.nextPageSlot);
         }
 
-        onPageChange(page);
+        onPageChange(this.page);
 
         this.pageChangeHandlers.forEach(c -> c.accept(this.page));
     }
@@ -345,6 +345,10 @@ public class PaginatedFastInv extends FastInv {
      * @return the index of the last page, starting at 1
      */
     public int lastPage() {
+        if (this.contentItems.isEmpty() || this.contentSlots.isEmpty()) {
+            return 1;
+        }
+
         int last = this.contentItems.size() / this.contentSlots.size();
         int remaining = this.contentItems.size() % this.contentSlots.size();
 

@@ -32,7 +32,7 @@ public class VersionCheck implements CompatibilityCheck {
 
         if (supportedVersions != null) {
             boolean supported = supportedVersions.stream()
-                    .anyMatch(version -> currentVersion.startsWith(version));
+                    .anyMatch(version -> currentVersion.equals(version) || currentVersion.startsWith(version + "."));
 
             if (supported) {
                 return new CompatibilityResult(CompatibilityStatus.PASS,
@@ -75,13 +75,13 @@ public class VersionCheck implements CompatibilityCheck {
         return compareVersions(version, min) >= 0 && compareVersions(version, max) <= 0;
     }
 
+    // Only the parts given in the bound count: 1.21.4 equals the bound 1.21, but 1.21 is older than 1.21.4
     private int compareVersions(String version1, String version2) {
         List<Integer> v1Parts = extractNumericParts(version1);
         List<Integer> v2Parts = extractNumericParts(version2);
 
-        int length = Math.min(v1Parts.size(), v2Parts.size());
-        for (int i = 0; i < length; i++) {
-            int v1Part = v1Parts.get(i);
+        for (int i = 0; i < v2Parts.size(); i++) {
+            int v1Part = i < v1Parts.size() ? v1Parts.get(i) : 0;
             int v2Part = v2Parts.get(i);
 
             if (v1Part != v2Part) {

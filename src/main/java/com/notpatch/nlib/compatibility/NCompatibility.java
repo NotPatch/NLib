@@ -60,7 +60,8 @@ public class NCompatibility {
     }
 
     public NCompatibility validate() {
-        boolean allPassed = true;
+        hasErrors = false;
+        hasWarnings = false;
 
         NLogger.info("§7--- Running compatibility checks for §b" + NLib.getInstance().getPluginName() + " §7---");
 
@@ -84,7 +85,6 @@ public class NCompatibility {
                     break;
                 case FAIL:
                     hasErrors = true;
-                    allPassed = false;
                     NLogger.info("§c✗ " + result.getMessage());
                     break;
             }

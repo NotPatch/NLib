@@ -6,7 +6,7 @@
 
     <groupId>com.notpatch.nlib</groupId>
     <artifactId>NLib</artifactId>
-    <version>1.5.1</version>
+    <version>1.5.3</version>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -49,10 +49,7 @@
                             <pattern>com.zaxxer.hikari</pattern>
                             <shadedPattern>com.notpatch.nlib.libs.hikari</shadedPattern>
                         </relocation>
-                        <relocation>
-                            <pattern>org.sqlite</pattern>
-                            <shadedPattern>com.notpatch.nlib.libs.sqlite</shadedPattern>
-                        </relocation>
+                        <!-- org.sqlite must not be relocated: its native library looks up the original class names -->
                         <relocation>
                             <pattern>redis.clients.jedis</pattern>
                             <shadedPattern>com.notpatch.nlib.libs.jedis</shadedPattern>
@@ -93,8 +90,9 @@
             <url>https://repo.codemc.io/repository/maven-snapshots/</url>
         </repository>
         <repository>
-            <id>arim-mvn-lgpl3</id>
-            <url>https://mvn-repo.arim.space/lesser-gpl3/</url>
+            <!-- MorePaperLib, see libs/README.md -->
+            <id>nlib-libs</id>
+            <url>file://${project.basedir}/libs</url>
         </repository>
     </repositories>
 

@@ -2,19 +2,17 @@ package com.notpatch.nlib.manager;
 
 import com.notpatch.nlib.NLib;
 import com.notpatch.nlib.builder.WarmupBuilder;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitTask;
+import space.arim.morepaperlib.scheduling.ScheduledTask;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class WarmupManager {
 
     private static final WarmupManager INSTANCE = new WarmupManager();
-    private final Map<UUID, WarmupBuilder> activeWarmups = new HashMap<>();
-    private final Map<UUID, BukkitTask> activeTasks = new HashMap<>();
+    private final Map<UUID, ActiveWarmup> activeWarmups = new ConcurrentHashMap<>();
 
     private WarmupManager() {}
 
@@ -26,46 +24,63 @@ public class WarmupManager {
         Player player = builder.getPlayer();
         UUID playerUUID = player.getUniqueId();
 
-        if (isWarmingUp(player)) {
-            cancelWarmup(player, true);
-        }
+        cancelWarmup(player, true);
 
         if (builder.getOnStart() != null) {
             builder.getOnStart().accept(player);
         }
 
-        long ticks = builder.getTimeUnit().toSeconds(builder.getDuration()) * 20L;
+        // Rounded up, so that a duration below one second still waits
+        long ticks = Math.max(1L, (builder.getTimeUnit().toMillis(builder.getDuration()) + 49L) / 50L);
 
-        BukkitTask task = Bukkit.getScheduler().runTaskLater(NLib.getInstance().getPlugin(), () -> {
-            builder.getOnSuccess().run();
-            clearWarmup(playerUUID);
-        }, ticks);
+        ActiveWarmup warmup = new ActiveWarmup(builder);
+        activeWarmups.put(playerUUID, warmup);
 
-        activeWarmups.put(playerUUID, builder);
-        activeTasks.put(playerUUID, task);
+        // The warmup is removed before the callback runs: the callback may throw or start a new warmup
+        warmup.task = NLib.getMorePaperLib().scheduling().entitySpecificScheduler(player).runDelayed(() -> {
+            if (activeWarmups.remove(playerUUID, warmup)) {
+                builder.getOnSuccess().run();
+            }
+        }, () -> activeWarmups.remove(playerUUID, warmup), ticks);
     }
 
     public void cancelWarmup(Player player, boolean silent) {
-        UUID playerUUID = player.getUniqueId();
-        if (!isWarmingUp(player)) {
+        ActiveWarmup warmup = activeWarmups.remove(player.getUniqueId());
+        if (warmup == null) {
             return;
         }
 
-        activeTasks.get(playerUUID).cancel();
+        warmup.cancelTask();
 
-        if (!silent && activeWarmups.get(playerUUID).getOnCancel() != null) {
-            activeWarmups.get(playerUUID).getOnCancel().accept(player);
+        if (!silent && warmup.builder.getOnCancel() != null) {
+            warmup.builder.getOnCancel().accept(player);
         }
-
-        clearWarmup(playerUUID);
     }
 
     public boolean isWarmingUp(Player player) {
         return activeWarmups.containsKey(player.getUniqueId());
     }
 
-    private void clearWarmup(UUID playerUUID) {
-        activeWarmups.remove(playerUUID);
-        activeTasks.remove(playerUUID);
+    /**
+     * Cancel every running warmup without calling the cancel callbacks.
+     */
+    public void cancelAll() {
+        activeWarmups.values().forEach(ActiveWarmup::cancelTask);
+        activeWarmups.clear();
+    }
+
+    private static class ActiveWarmup {
+        private final WarmupBuilder builder;
+        private volatile ScheduledTask task;
+
+        private ActiveWarmup(WarmupBuilder builder) {
+            this.builder = builder;
+        }
+
+        private void cancelTask() {
+            if (task != null) {
+                task.cancel();
+            }
+        }
     }
 }

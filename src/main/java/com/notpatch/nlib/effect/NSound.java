@@ -4,6 +4,7 @@ import com.notpatch.nlib.NLib;
 import com.notpatch.nlib.util.NLogger;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class NSound {
@@ -37,7 +38,7 @@ public class NSound {
 
     public NSound sound(String soundName) {
         try {
-            this.sound = Sound.valueOf(soundName.toUpperCase());
+            this.sound = Sound.valueOf(soundName.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             NLogger.warn("Invalid sound name: " + soundName);
         }
@@ -115,7 +116,8 @@ public class NSound {
     }
 
     public void playWithDelay(long delayTicks) {
-        Bukkit.getScheduler().runTaskLater(NLib.getInstance().getPlugin(), this::play, delayTicks);
+        NLib.getMorePaperLib().scheduling().regionSpecificScheduler(location)
+                .runDelayed(this::play, Math.max(1L, delayTicks));
     }
 
     public void playRepeating(int times, long intervalTicks) {
@@ -123,19 +125,16 @@ public class NSound {
     }
 
     public void playRepeating(int times, long intervalTicks, long initialDelay) {
-        Bukkit.getScheduler().runTaskTimer(NLib.getInstance().getPlugin(), new Runnable() {
-            private int count = 0;
+        if (times <= 0) return;
 
-            @Override
-            public void run() {
-                play();
-                count++;
-                if (count >= times) {
-                    return;
-
-                }
+        final int[] count = {0};
+        NLib.getMorePaperLib().scheduling().regionSpecificScheduler(location).runAtFixedRate(task -> {
+            play();
+            count[0]++;
+            if (count[0] >= times) {
+                task.cancel();
             }
-        }, initialDelay, intervalTicks);
+        }, Math.max(1L, initialDelay), Math.max(1L, intervalTicks));
     }
 
     public static void quick(Location location, Sound sound) {

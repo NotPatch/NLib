@@ -7,7 +7,7 @@ import org.bukkit.World;
 public class LocationSerializer {
 
     public static String toString(Location location) {
-        if (location == null) {
+        if (location == null || !location.isWorldLoaded()) {
             return null;
         }
 

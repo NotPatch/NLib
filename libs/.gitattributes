@@ -1,0 +1,3 @@
+*.pom -text
+*.sha1 -text
+*.jar binary
