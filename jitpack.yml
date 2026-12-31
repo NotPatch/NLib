@@ -1,2 +1,5 @@
 jdk:
   - openjdk21
+# The Maven wrapper that JitPack generates fails to download Maven, so use the installed one
+install:
+  - mvn clean install -DskipTests
